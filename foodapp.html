@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Food Delivery App - OOP & Creational Patterns</title>
+<style>
+  body { font-family: Arial, sans-serif; padding: 20px; max-width: 600px; margin: auto; }
+  h1 { text-align: center; }
+  label, select, input, button { display: block; margin: 10px 0; width: 100%; max-width: 300px; }
+  .order-summary { margin-top: 20px; border: 1px solid #ccc; padding: 10px; white-space: pre-wrap; background: #f9f9f9; }
+</style>
+</head>
+<body>
+
+<h1>Food Delivery App - OOP & Creational Patterns</h1>
+
+<label for="paymentType">Select Payment Method:</label>
+<select id="paymentType">
+  <option value="UPI">UPI</option>
+  <option value="Wallet">Wallet</option>
+  <option value="COD">Cash on Delivery</option>
+  <option value="CreditCard">Credit Card</option>
+</select>
+
+<label for="orderAmount">Order Amount (?):</label>
+<input type="number" id="orderAmount" value="500" min="1" />
+
+<button id="payBtn">Pay Now</button>
+
+<div class="order-summary" id="orderSummary"></div>
+
+<script>
+// ============ 1. Singleton Pattern ============
+
+class AppManager {
+  constructor() {
+    if (AppManager._instance) {
+      return AppManager._instance;
+    }
+    this._orderHistory = [];
+    AppManager._instance = this;
+  }
+
+  addOrder(order) {
+    this._orderHistory.push(order);
+  }
+
+  getLastOrder() {
+    return this._orderHistory.length > 0 ? this._orderHistory[this._orderHistory.length - 1] : null;
+  }
+
+  get orderHistory() {
+    return [...this._orderHistory];  // Return a copy for safety
+  }
+}
+
+// ============ 2. Factory Pattern (Payment) ============
+
+class Payment {
+  pay(amount) {
+    throw new Error("Method 'pay()' must be overridden");
+  }
+
+  clone() {
+    return Object.assign(
+      Object.create(Object.getPrototypeOf(this)),
+      JSON.parse(JSON.stringify(this))
+    );
+  }
+}
+
+class UpiPayment extends Payment {
+  pay(amount) {
+    return `?${amount} paid via UPI.`;
+  }
+}
+
+class WalletPayment extends Payment {
+  pay(amount) {
+    return `?${amount} paid via Wallet.`;
+  }
+}
+
+class CODPayment extends Payment {
+  pay(amount) {
+    return `Cash on delivery for ?${amount} selected.`;
+  }
+}
+
+class CreditCardPayment extends Payment {
+  pay(amount) {
+    return `?${amount} paid via Credit Card.`;
+  }
+}
+
+class PaymentFactory {
+  static createPayment(type) {
+    switch(type) {
+      case 'UPI': return new UpiPayment();
+      case 'Wallet': return new WalletPayment();
+      case 'COD': return new CODPayment();
+      case 'CreditCard': return new CreditCardPayment();
+      default: throw new Error(`Invalid payment type: ${type}`);
+    }
+  }
+}
+
+// ============ 3. Abstract Factory Pattern (Payment UI + Processor) ============
+
+class PaymentUIFactory {
+  createPaymentProcessor() {
+    throw new Error("Must override createPaymentProcessor()");
+  }
+  createPaymentForm() {
+    throw new Error("Must override createPaymentForm()");
+  }
+}
+
+class UpiFactory extends PaymentUIFactory {
+  createPaymentProcessor() {
+    return new UpiPayment();
+  }
+  createPaymentForm() {
+    return "Enter your UPI ID (example@upi)";
+  }
+}
+
+class WalletFactory extends PaymentUIFactory {
+  createPaymentProcessor() {
+    return new WalletPayment();
+  }
+  createPaymentForm() {
+    return "Select your Wallet provider";
+  }
+}
+
+class CODFactory extends PaymentUIFactory {
+  createPaymentProcessor() {
+    return new CODPayment();
+  }
+  createPaymentForm() {
+    return "No payment info needed for Cash on Delivery.";
+  }
+}
+
+class CreditCardFactory extends PaymentUIFactory {
+  createPaymentProcessor() {
+    return new CreditCardPayment();
+  }
+  createPaymentForm() {
+    return "Enter your Credit Card details.";
+  }
+}
+
+class AbstractFactoryProducer {
+  static getFactory(type) {
+    switch(type) {
+      case 'UPI': return new UpiFactory();
+      case 'Wallet': return new WalletFactory();
+      case 'COD': return new CODFactory();
+      case 'CreditCard': return new CreditCardFactory();
+      default: throw new Error(`No factory found for type: ${type}`);
+    }
+  }
+}
+
+// ============ 4. Builder Pattern for Order ============
+
+class Order {
+  constructor() {
+    this.items = [];
+    this.address = '';
+    this.payment = null;
+    this.instructions = '';
+  }
+
+  clone() {
+    return Object.assign(
+      Object.create(Object.getPrototypeOf(this)),
+      JSON.parse(JSON.stringify(this))
+    );
+  }
+}
+
+class OrderBuilder {
+  constructor() {
+    this.order = new Order();
+  }
+
+  addItem(item) {
+    this.order.items.push(item);
+    return this;
+  }
+
+  setAddress(address) {
+    this.order.address = address;
+    return this;
+  }
+
+  setPayment(payment) {
+    this.order.payment = payment;
+    return this;
+  }
+
+  setInstructions(instructions) {
+    this.order.instructions = instructions;
+    return this;
+  }
+
+  build() {
+    // Optional: validation can be added here
+    return this.order;
+  }
+}
+
+// ============ 5. Prototype Pattern ============
+// Implemented clone() methods in Payment and Order classes above.
+
+// ============ UI Logic ============
+
+const paymentTypeSelect = document.getElementById('paymentType');
+const orderAmountInput = document.getElementById('orderAmount');
+const payBtn = document.getElementById('payBtn');
+const orderSummary = document.getElementById('orderSummary');
+
+payBtn.addEventListener('click', () => {
+  const paymentType = paymentTypeSelect.value;
+  const amount = parseFloat(orderAmountInput.value);
+
+  if (isNaN(amount) || amount <= 0) {
+    alert("Please enter a valid amount.");
+    return;
+  }
+
+  // Get Abstract Factory for Payment UI + Processor
+  const factory = AbstractFactoryProducer.getFactory(paymentType);
+
+  // Create payment processor (concrete payment object)
+  const paymentProcessor = factory.createPaymentProcessor();
+
+  // Create payment form info
+  const paymentForm = factory.createPaymentForm();
+
+  // Build the order
+  const builder = new OrderBuilder();
+  const order = builder
+    .addItem("Sample Food Items")
+    .setAddress("123 Main Street, City")
+    .setPayment(paymentProcessor)
+    .setInstructions("Please ring the doorbell.")
+    .build();
+
+  // Use Singleton to manage app state
+  const appManager = new AppManager();
+  appManager.addOrder(order);
+
+  // Process payment
+  const paymentMessage = paymentProcessor.pay(amount);
+
+  // Show order summary and payment details
+  orderSummary.textContent =
+    `Payment Form Info:\n${paymentForm}\n\n` +
+    `Payment Result:\n${paymentMessage}\n\n` +
+    `Order Details:\n${JSON.stringify(order, null, 2)}`;
+});
+
+// Optional: demonstrate Prototype — clone last order on double-click on order summary
+orderSummary.addEventListener('dblclick', () => {
+  const appManager = new AppManager();
+  const lastOrder = appManager.getLastOrder();
+  if (!lastOrder) {
+    alert("No previous order to clone!");
+    return;
+  }
+  const clonedOrder = lastOrder.clone();
+  appManager.addOrder(clonedOrder);
+  alert("Last order cloned! Check order history.");
+});
+
+</script>
+</body>
+</html>
